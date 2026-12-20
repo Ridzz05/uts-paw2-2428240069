@@ -6,6 +6,7 @@ const mongoose = require("mongoose");
 const { connectDB } = require("../config/db");
 const { Film } = require("../models/filmModel");
 const { Studio } = require("../models/studioModel");
+const { User } = require("../models/userModel");
 
 const dataStudio = [
   { kode: "ST1", nama: "Studio 1" },
@@ -23,6 +24,23 @@ const dataFilm = [
   { kodeFilm: "FLM-2428240069-06", judul: "Kejar Bayangan", durasiMenit: 105, genre: "aksi", produksi: { sutradara: "Maya Kusuma", tahun: "2024" }, studio: "ST3" },
 ];
 
+const dataUser = [
+  {
+    nama: "Admin Cineverse",
+    email: "admin@cineverse.test",
+    password: "admin12345",
+    role: "admin",
+    alamat: { kota: "Bandung", jalan: "Jl. Merdeka No. 1" },
+  },
+  {
+    nama: "User Cineverse",
+    email: "user@cineverse.test",
+    password: "user12345",
+    role: "user",
+    alamat: { kota: "Bandung", jalan: "Jl. Asia Afrika No. 2" },
+  },
+];
+
 async function seed() {
   await connectDB();
 
@@ -30,6 +48,7 @@ async function seed() {
   await mongoose.connection.db.dropCollection("Bioskop").catch(() => {});
   await mongoose.connection.db.dropCollection("film").catch(() => {});
   await mongoose.connection.db.dropCollection("studio").catch(() => {});
+  await mongoose.connection.db.dropCollection("user").catch(() => {});
 
   const studioTersimpan = await Studio.insertMany(dataStudio);
   const idStudio = new Map(studioTersimpan.map((studio) => [studio.kode, studio._id]));
@@ -37,12 +56,19 @@ async function seed() {
   const filmSiap = dataFilm.map(({ studio, ...film }) => ({ ...film, studioId: idStudio.get(studio) }));
   await Film.insertMany(filmSiap);
 
-  // Pastikan index unik (kodeFilm, kode) ada.
+  // User.create dipakai agar pre-save hook bcrypt berjalan.
+  const userTersimpan = [];
+  for (const data of dataUser) {
+    userTersimpan.push(await User.create(data));
+  }
+
+  // Pastikan index unik (kodeFilm, kode, email) ada.
   await Studio.syncIndexes();
   await Film.syncIndexes();
+  await User.syncIndexes();
 
   console.log(
-    `Seed selesai: ${studioTersimpan.length} studio, ${filmSiap.length} film tersimpan di database ${mongoose.connection.name}`
+    `Seed selesai: ${studioTersimpan.length} studio, ${filmSiap.length} film, ${userTersimpan.length} user tersimpan di database ${mongoose.connection.name}`
   );
 
   await mongoose.disconnect();

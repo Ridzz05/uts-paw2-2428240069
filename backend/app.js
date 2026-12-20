@@ -17,7 +17,14 @@ const { connectDB } = require("./config/db");
 const { logger } = require("./middlewares/logger");
 const filmRoutes = require("./routes/filmRoutes");
 const studioRoutes = require("./routes/studioRoutes");
+const authRoutes = require("./routes/authRoutes");
 const { notFound, errorHandler } = require("./middlewares/errorHandler");
+
+// JWT_SECRET wajib ada agar token dapat ditandatangani dan diverifikasi.
+if (!process.env.JWT_SECRET) {
+  console.error("JWT_SECRET belum diisi");
+  process.exit(1);
+}
 
 // Membuat instance aplikasi Express.
 const app = express();
@@ -44,6 +51,10 @@ app.get("/", (req, res) => {
       "GET /film (filter genre, sort, page/limit, fields)",
       "GET /film/:id",
       "POST /film",
+      "PUT /film/:id",
+      "DELETE /film/:id (admin)",
+      "POST /auth/register",
+      "POST /auth/login",
     ],
   });
 });
@@ -51,6 +62,7 @@ app.get("/", (req, res) => {
 // Route resource /film dan /studio.
 app.use("/film", filmRoutes);
 app.use("/studio", studioRoutes);
+app.use("/auth", authRoutes);
 
 // Catch-all 404 untuk endpoint tak dikenal.
 app.use(notFound);

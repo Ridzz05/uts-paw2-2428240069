@@ -5,7 +5,64 @@
     "description": "Pengujian API Topik 14 Bioskop (Film) + Studio. M. Rizki Algipari / 2428240069. Jalankan `npm run seed` sebelum mengulang.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{token}}",
+        "type": "string"
+      }
+    ]
+  },
   "item": [
+    {
+      "name": "00 - POST login user (JWT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Token JWT tersedia\", () => { const b = pm.response.json(); pm.expect(b.data.user.role).to.eql(\"user\"); pm.expect(b.data.token).to.be.a(\"string\"); pm.environment.set(\"token\", b.data.token); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "auth": {
+          "type": "noauth"
+        },
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{base_url}}/auth/login",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"user@cineverse.test\",\n  \"password\": \"user12345\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "response": []
+    },
     {
       "name": "01 - POST studio baru",
       "event": [

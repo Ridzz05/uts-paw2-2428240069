@@ -1,7 +1,7 @@
 node_modules/
 .env
-.omp/
 .kilo/
+.omp/
 UTS-PAW2-SI5C-2428240113.pdf
 
 # Folder sinkron lokal Postman Desktop (duplikat koleksi di postman/UTS_Film.*)
@@ -13,5 +13,12 @@ postman/documents/
 postman/flows/
 postman/mocks/
 postman/specs/
+backend/postman/collections/
+backend/postman/documents/
+backend/postman/environments/
+backend/postman/flows/
+backend/postman/globals/
+backend/postman/mocks/
+backend/postman/specs/
 
 .retarget-applied

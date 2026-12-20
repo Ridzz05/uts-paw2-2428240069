@@ -6,6 +6,7 @@ const { escapeRegex } = require("../utils/escapeRegex");
 // Daftar field yang boleh dipakai sorting dan projection pada endpoint ini.
 const SORT_FIELDS = ["createdAt", "durasiMenit", "judul", "genre", "kodeFilm"];
 const FIELDS = ["kodeFilm", "judul", "durasiMenit", "genre", "produksi", "studioId", "createdAt"];
+const FIELD_UBAH = ["kodeFilm", "judul", "durasiMenit", "genre", "produksi", "studioId"];
 
 const ID_HEX = /^[0-9a-fA-F]{24}$/;
 
@@ -90,4 +91,67 @@ async function create(req, res) {
   });
 }
 
-module.exports = { getAll, getById, create, SORT_FIELDS, FIELDS };
+// PUT /film/:id — perbarui film; hanya field yang diizinkan yang disalin.
+async function update(req, res) {
+  const { id } = req.params;
+
+  if (!ID_HEX.test(id)) {
+    return res.status(400).json({ status: "error", message: "Format id tidak valid", data: null });
+  }
+
+  const film = await Film.findById(id);
+  if (!film) {
+    return res.status(404).json({
+      status: "error",
+      message: `Data dengan id ${id} tidak ditemukan`,
+      data: null,
+    });
+  }
+
+  const body = req.body ?? {};
+  for (const key of FIELD_UBAH) {
+    if (body[key] !== undefined) film[key] = body[key];
+  }
+
+  if (body.studioId !== undefined && !(await Studio.exists({ _id: film.studioId }))) {
+    return res.status(400).json({
+      status: "error",
+      message: `Studio dengan id ${film.studioId} tidak ditemukan`,
+      data: null,
+    });
+  }
+
+  await film.save();
+
+  res.status(200).json({
+    status: "success",
+    message: "Data berhasil diperbarui",
+    data: film,
+  });
+}
+
+// DELETE /film/:id — hapus film (rute dibatasi adminOnly).
+async function remove(req, res) {
+  const { id } = req.params;
+
+  if (!ID_HEX.test(id)) {
+    return res.status(400).json({ status: "error", message: "Format id tidak valid", data: null });
+  }
+
+  const film = await Film.findByIdAndDelete(id);
+  if (!film) {
+    return res.status(404).json({
+      status: "error",
+      message: `Data dengan id ${id} tidak ditemukan`,
+      data: null,
+    });
+  }
+
+  res.status(200).json({
+    status: "success",
+    message: "Data berhasil dihapus",
+    data: film,
+  });
+}
+
+module.exports = { getAll, getById, create, update, remove, SORT_FIELDS, FIELDS };
