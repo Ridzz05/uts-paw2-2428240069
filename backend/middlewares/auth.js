@@ -1,6 +1,14 @@
 // Middleware autentikasi JWT dan otorisasi role admin.
 const jwt = require("jsonwebtoken");
 const { User } = require("../models/userModel");
+const { isLocalMode } = require("../config/db");
+const localStore = require("../data/localStore");
+
+const FALLBACK_JWT_SECRET = "uts-paw2-2428240069-cinoverse-default-jwt-secret-key";
+
+function getJwtSecret() {
+  return process.env.JWT_SECRET || FALLBACK_JWT_SECRET;
+}
 
 function tolak(res, status, message) {
   return res.status(status).json({ status: "error", message, data: null });
@@ -15,9 +23,20 @@ async function authRequired(req, res, next) {
 
   let payload;
   try {
-    payload = jwt.verify(token, process.env.JWT_SECRET);
+    payload = jwt.verify(token, getJwtSecret());
   } catch {
     return tolak(res, 401, "Token tidak valid atau sudah kedaluwarsa");
+  }
+
+  if (isLocalMode()) {
+    const user = localStore.findUserById(payload.id) || {
+      _id: payload.id,
+      nama: payload.nama || "Pengguna",
+      email: payload.email || "",
+      role: payload.role || "user",
+    };
+    req.user = user;
+    return next();
   }
 
   const user = await User.findById(payload.id);
@@ -36,4 +55,4 @@ function adminOnly(req, res, next) {
   next();
 }
 
-module.exports = { authRequired, adminOnly };
+module.exports = { authRequired, adminOnly, getJwtSecret };

@@ -1,5 +1,7 @@
 // Controller resource /studio: daftar dan tambah Studio.
 const { Studio } = require("../models/studioModel");
+const { isLocalMode } = require("../config/db");
+const localStore = require("../data/localStore");
 
 // Daftar field yang boleh dipakai sorting dan projection pada endpoint ini.
 const SORT_FIELDS = ["kode", "nama"];
@@ -9,12 +11,17 @@ const FIELDS = ["kode", "nama"];
 async function getAll(req, res) {
   const { sort, page, limit, skip, fields } = req.opsi;
 
-  let query = Studio.find().sort(sort).skip(skip).limit(limit);
-  if (fields) {
-    query = query.select(fields);
+  let data;
+  let total;
+  if (isLocalMode()) {
+    ({ data, total } = localStore.listStudios({ sort, skip, limit, fields }));
+  } else {
+    let query = Studio.find().sort(sort).skip(skip).limit(limit);
+    if (fields) {
+      query = query.select(fields);
+    }
+    [data, total] = await Promise.all([query.lean(), Studio.countDocuments()]);
   }
-
-  const [data, total] = await Promise.all([query.lean(), Studio.countDocuments()]);
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
   res.status(200).json({
@@ -35,7 +42,9 @@ async function getAll(req, res) {
 // POST /studio — tambah studio; 400 (validasi) dan 409 (kode duplikat) lewat errorHandler.
 async function create(req, res) {
   const { kode, nama } = req.body ?? {};
-  const studio = await Studio.create({ kode, nama });
+  const studio = isLocalMode()
+    ? localStore.createStudio({ kode, nama })
+    : await Studio.create({ kode, nama });
 
   res.status(201).json({
     status: "success",

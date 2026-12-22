@@ -20,12 +20,6 @@ const studioRoutes = require("./routes/studioRoutes");
 const authRoutes = require("./routes/authRoutes");
 const { notFound, errorHandler } = require("./middlewares/errorHandler");
 
-// JWT_SECRET wajib ada agar token dapat ditandatangani dan diverifikasi.
-if (!process.env.JWT_SECRET) {
-  console.error("JWT_SECRET belum diisi");
-  process.exit(1);
-}
-
 // Membuat instance aplikasi Express.
 const app = express();
 
@@ -59,10 +53,20 @@ app.get("/", (req, res) => {
   });
 });
 
-// Route resource /film dan /studio.
-app.use("/film", filmRoutes);
-app.use("/studio", studioRoutes);
-app.use("/auth", authRoutes);
+// Pastikan koneksi DB / local store siap sebelum melayani rute data.
+async function ensureDB(req, res, next) {
+  try {
+    await connectDB();
+    return next();
+  } catch (err) {
+    return next(err);
+  }
+}
+
+// Route resource /film, /studio, dan /auth.
+app.use("/film", ensureDB, filmRoutes);
+app.use("/studio", ensureDB, studioRoutes);
+app.use("/auth", ensureDB, authRoutes);
 
 // Catch-all 404 untuk endpoint tak dikenal.
 app.use(notFound);
@@ -70,20 +74,11 @@ app.use(notFound);
 // Error handler terpusat (paling bawah).
 app.use(errorHandler);
 
-// Menyambung ke MongoDB sebelum server menerima permintaan.
-const siapDatabase = connectDB().catch((err) => {
-  console.error(`Gagal terhubung ke MongoDB: ${err.message}`);
-  if (process.env.NODE_ENV !== "production") {
-    process.exit(1);
-  }
-  return null;
-});
-
-// Menjalankan server hanya di luar mode production (mis. Vercel).
+// Menjalankan server hanya saat dijalankan langsung (bukan serverless Vercel).
 const PORT = process.env.PORT || 3000;
 
-if (process.env.NODE_ENV !== "production") {
-  siapDatabase.then(() => {
+if (require.main === module) {
+  connectDB().then(() => {
     app.listen(PORT, () => {
       console.log(`Server berjalan di http://localhost:${PORT}`);
     });

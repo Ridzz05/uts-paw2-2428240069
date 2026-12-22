@@ -2,6 +2,9 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 const { User } = require("../models/userModel");
+const { isLocalMode } = require("../config/db");
+const localStore = require("../data/localStore");
+const { getJwtSecret } = require("../middlewares/auth");
 
 // POST /auth/register — role selalu "user"; field role dari body diabaikan.
 async function register(req, res) {
@@ -11,7 +14,9 @@ async function register(req, res) {
     jalan: req.body?.alamat?.jalan,
   };
 
-  const user = await User.create({ nama, email, password, alamat });
+  const user = isLocalMode()
+    ? await localStore.createUser({ nama, email, password, alamat })
+    : await User.create({ nama, email, password, alamat });
 
   res.status(201).json({
     status: "success",
@@ -23,8 +28,9 @@ async function register(req, res) {
 // POST /auth/login — tukar email/password dengan token JWT.
 async function login(req, res) {
   const { email, password } = req.body ?? {};
+  const emailBersih = String(email || "").trim().toLowerCase();
 
-  if (!email || !password) {
+  if (!emailBersih || !password) {
     return res.status(400).json({
       status: "error",
       message: "Email dan password wajib diisi",
@@ -32,7 +38,9 @@ async function login(req, res) {
     });
   }
 
-  const user = await User.findOne({ email: String(email).trim().toLowerCase() }).select("+password");
+  const user = isLocalMode()
+    ? localStore.findUserByEmail(emailBersih)
+    : await User.findOne({ email: emailBersih }).select("+password");
 
   if (!user || !(await bcrypt.compare(String(password), user.password))) {
     return res.status(401).json({
@@ -42,12 +50,17 @@ async function login(req, res) {
     });
   }
 
-  const token = jwt.sign({ id: user._id, role: user.role }, process.env.JWT_SECRET, { expiresIn: "1d" });
+  const userData = isLocalMode() ? localStore.userPublik(user) : user.toJSON();
+  const token = jwt.sign(
+    { id: String(user._id), nama: user.nama, email: user.email, role: user.role },
+    getJwtSecret(),
+    { expiresIn: "1d" }
+  );
 
   res.status(200).json({
     status: "success",
     message: "Login berhasil",
-    data: { token, user: user.toJSON() },
+    data: { token, user: userData },
   });
 }
 
